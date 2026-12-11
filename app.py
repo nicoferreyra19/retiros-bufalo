@@ -48,10 +48,12 @@ PAYCLOUD_PATHS_PERMITIDOS = {
 # Solo se reenvían estos headers hacia Paycloud (comparación sin distinguir mayúsculas).
 PAYCLOUD_HEADERS_PERMITIDOS = {"authorization", "x-client_id"}
 
-# Timeout hacia Paycloud. Si el Procfile usa gunicorn, el worker también tiene su
-# propio timeout (30 s por defecto): usar "--timeout 60" en el Procfile para que
-# este valor (50 s) tenga efecto.
-PAYCLOUD_TIMEOUT_SEG = 50
+# Timeouts hacia Paycloud: 10 s para conectar y 45 s esperando respuesta. Si el Procfile usa
+# gunicorn, el worker tiene su propio timeout (30 s por defecto): usar "--timeout 60" en el
+# Procfile para que estos valores tengan efecto. Con el de conexión corto, si Paycloud no
+# acepta la conexión (por ejemplo por filtro de IPs) se devuelve un 502 claro y rápido.
+PAYCLOUD_TIMEOUT_CONEXION_SEG = 10
+PAYCLOUD_TIMEOUT_SEG = 45
 
 # Secreto compartido entre Apps Script y este proxy.
 # Configurar como variable de entorno PROXY_SECRET en Railway.
@@ -197,13 +199,13 @@ def paycloud_forward():
 
     try:
         if es_form:
-            resp = requests.post(url, headers=headers_out, data=payload, timeout=PAYCLOUD_TIMEOUT_SEG)
+            resp = requests.post(url, headers=headers_out, data=payload, timeout=(PAYCLOUD_TIMEOUT_CONEXION_SEG, PAYCLOUD_TIMEOUT_SEG))
         else:
-            resp = requests.post(url, headers=headers_out, json=payload, timeout=PAYCLOUD_TIMEOUT_SEG)
+            resp = requests.post(url, headers=headers_out, json=payload, timeout=(PAYCLOUD_TIMEOUT_CONEXION_SEG, PAYCLOUD_TIMEOUT_SEG))
         content_type = resp.headers.get("Content-Type", "application/json")
         return (resp.text, resp.status_code, {"Content-Type": content_type})
     except requests.RequestException as e:
-        return jsonify({"success": False, "message": f"Error de red hacia Paycloud: {str(e)}"}), 502
+        return jsonify({"success": False, "message": f"Error de red hacia Paycloud ({type(e).__name__}): {str(e)}"}), 502
 
 
 if __name__ == "__main__":
