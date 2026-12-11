@@ -48,12 +48,15 @@ PAYCLOUD_PATHS_PERMITIDOS = {
 # Solo se reenvían estos headers hacia Paycloud (comparación sin distinguir mayúsculas).
 PAYCLOUD_HEADERS_PERMITIDOS = {"authorization", "x-client_id"}
 
-# Timeouts hacia Paycloud: 10 s para conectar y 45 s esperando respuesta. Si el Procfile usa
-# gunicorn, el worker tiene su propio timeout (30 s por defecto): usar "--timeout 60" en el
-# Procfile para que estos valores tengan efecto. Con el de conexión corto, si Paycloud no
-# acepta la conexión (por ejemplo por filtro de IPs) se devuelve un 502 claro y rápido.
-PAYCLOUD_TIMEOUT_CONEXION_SEG = 10
-PAYCLOUD_TIMEOUT_SEG = 45
+# Timeouts hacia Paycloud (se pueden cambiar con variables de entorno en Railway):
+#   PAYCLOUD_TIMEOUT_CONEXION_SEG: segundos para conectar (10 por defecto)
+#   PAYCLOUD_TIMEOUT_SEG: segundos esperando la respuesta (120 por defecto)
+# Paycloud a veces tarda más de 1 minuto y después devuelve su propio error; el proxy tiene
+# que esperar lo suficiente para poder reenviarlo tal cual. Para que gunicorn no mate el
+# proceso mientras espera, arrancarlo con threads (worker gthread) y --timeout alto.
+# Si el proxy se rinde antes, devuelve un 502 (ReadTimeout) que NO se reprocesa solo.
+PAYCLOUD_TIMEOUT_CONEXION_SEG = int(os.environ.get("PAYCLOUD_TIMEOUT_CONEXION_SEG", "10"))
+PAYCLOUD_TIMEOUT_SEG = int(os.environ.get("PAYCLOUD_TIMEOUT_SEG", "120"))
 
 # Secreto compartido entre Apps Script y este proxy.
 # Configurar como variable de entorno PROXY_SECRET en Railway.
